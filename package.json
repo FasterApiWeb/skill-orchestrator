@@ -1,0 +1,57 @@
+{
+  "name": "skill-orchestrator",
+  "version": "0.0.0-development",
+  "private": true,
+  "description": "Enterprise-grade discovery, installation, chaining, and monitoring for AI agent skills across platforms.",
+  "license": "Apache-2.0",
+  "author": "EshwarCVS",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/your-org/skill-orchestrator.git"
+  },
+  "bugs": {
+    "url": "https://github.com/your-org/skill-orchestrator/issues"
+  },
+  "homepage": "https://your-org.github.io/skill-orchestrator/",
+  "engines": {
+    "node": ">=18.18.0"
+  },
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "build": "npm run build --workspace=@skill-orchestrator/core && npm run build --workspace=skill-orchestrator",
+    "clean": "rm -rf packages/*/dist coverage site docs/site",
+    "lint": "eslint . --ext .ts,.tsx --max-warnings 0",
+    "lint:fix": "eslint . --ext .ts,.tsx --fix",
+    "format": "prettier . --write",
+    "format:check": "prettier . --check",
+    "test": "jest --coverage --ci",
+    "test:watch": "jest --watch",
+    "e2e": "npm run build && playwright test --config=e2e/playwright.config.ts"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.49.1",
+    "@semantic-release/changelog": "6.0.3",
+    "@semantic-release/git": "10.0.1",
+    "@semantic-release/github": "9.2.6",
+    "@semantic-release/npm": "10.0.6",
+    "@types/jest": "29.5.14",
+    "@types/node": "22.10.2",
+    "@types/node-fetch": "2.6.13",
+    "@typescript-eslint/eslint-plugin": "7.18.0",
+    "@typescript-eslint/parser": "7.18.0",
+    "esbuild": "0.24.2",
+    "eslint": "8.57.1",
+    "eslint-config-airbnb-base": "15.0.0",
+    "eslint-config-airbnb-typescript": "18.0.0",
+    "eslint-config-prettier": "9.1.0",
+    "eslint-plugin-import": "2.31.0",
+    "jest": "29.7.0",
+    "prettier": "3.4.2",
+    "semantic-release": "21.1.2",
+    "ts-jest": "29.2.5",
+    "ts-node": "10.9.2",
+    "typescript": "5.7.2"
+  }
+}

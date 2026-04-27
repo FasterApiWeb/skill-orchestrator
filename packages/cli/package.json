@@ -1,0 +1,31 @@
+{
+  "name": "skill-orchestrator",
+  "version": "0.0.0-development",
+  "description": "CLI for discovering, installing, and chaining AI agent skills.",
+  "license": "Apache-2.0",
+  "bin": {
+    "skill-orchestrator": "./dist/index.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "esbuild src/index.ts --bundle --platform=node --format=cjs --target=node18 --outfile=dist/index.js --packages=external",
+    "clean": "rm -rf dist"
+  },
+  "devDependencies": {
+    "esbuild": "0.24.2"
+  },
+  "dependencies": {
+    "@inquirer/core": "10.3.2",
+    "@inquirer/prompts": "7.2.0",
+    "@skill-orchestrator/core": "0.0.0-development",
+    "chalk": "4.1.2",
+    "commander": "12.1.0",
+    "ora": "8.1.1",
+    "pino": "9.6.0"
+  },
+  "engines": {
+    "node": ">=18.18.0"
+  }
+}

@@ -1,0 +1,138 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://skill-orchestrator.dev/schemas/remote-registry.json",
+  "title": "RemoteRegistrySchemas",
+  "description": "JSON schemas for remote registry search results and cached skill metadata",
+
+  "definitions": {
+    "RemoteSkillEntry": {
+      "type": "object",
+      "title": "RemoteSkillEntry",
+      "required": [
+        "name", "latestVersion", "description", "category", "author",
+        "downloadCount", "rating", "ratingCount", "publishedAt", "updatedAt",
+        "tags", "deprecated", "packageChecksum", "downloadUrl"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "name":            { "type": "string", "minLength": 1, "maxLength": 214 },
+        "latestVersion":   { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+(?:-[\\w.]+)?(?:\\+[\\w.]+)?$" },
+        "description":     { "type": "string", "minLength": 10, "maxLength": 280 },
+        "category":        { "type": "string" },
+        "author":          { "type": "string", "minLength": 1 },
+        "downloadCount":   { "type": "integer", "minimum": 0 },
+        "rating":          { "type": ["number", "null"], "minimum": 0, "maximum": 5 },
+        "ratingCount":     { "type": "integer", "minimum": 0 },
+        "publishedAt":     { "type": "string", "format": "date-time" },
+        "updatedAt":       { "type": "string", "format": "date-time" },
+        "tags":            { "type": "array", "items": { "type": "string" }, "maxItems": 20 },
+        "deprecated":      { "type": "boolean" },
+        "packageChecksum": { "type": "string", "pattern": "^[a-f0-9]{64}$", "description": "SHA-256 hex" },
+        "downloadUrl":     { "type": "string", "format": "uri" },
+        "homepage":        { "type": ["string", "null"], "format": "uri" }
+      }
+    },
+
+    "RemoteSearchResult": {
+      "type": "object",
+      "title": "RemoteSearchResult",
+      "required": ["query", "items", "totalCount", "page", "pageSize", "generatedAt", "registryUrl"],
+      "additionalProperties": false,
+      "properties": {
+        "query":        { "type": "string" },
+        "items":        { "type": "array", "items": { "$ref": "#/definitions/RemoteSkillEntry" } },
+        "totalCount":   { "type": "integer", "minimum": 0 },
+        "page":         { "type": "integer", "minimum": 1 },
+        "pageSize":     { "type": "integer", "minimum": 0, "maximum": 100 },
+        "generatedAt":  { "type": "string", "format": "date-time" },
+        "registryUrl":  { "type": "string", "format": "uri" }
+      }
+    },
+
+    "CachedSkillMetadata": {
+      "type": "object",
+      "title": "CachedSkillMetadata",
+      "required": ["skill", "versions", "manifest", "changelog", "readme", "media", "cachedAt", "expiresAt"],
+      "additionalProperties": false,
+      "properties": {
+        "skill":     { "$ref": "#/definitions/RemoteSkillEntry" },
+        "versions":  { "type": "array", "items": { "type": "string" }, "description": "All versions, newest first" },
+        "manifest":  { "type": "object", "description": "Full manifest JSON for latest version" },
+        "changelog": { "type": "object", "additionalProperties": { "type": "string" }, "description": "Version -> changelog text" },
+        "readme":    { "type": ["string", "null"] },
+        "media":     { "type": "array", "items": { "type": "string", "format": "uri" } },
+        "cachedAt":  { "type": "string", "format": "date-time" },
+        "expiresAt": { "type": "string", "format": "date-time" }
+      }
+    },
+
+    "CacheEnvelope": {
+      "type": "object",
+      "title": "CacheEnvelope",
+      "required": ["cacheVersion", "type", "data", "cachedAt", "expiresAt", "etag"],
+      "additionalProperties": false,
+      "properties": {
+        "cacheVersion": { "type": "integer", "const": 1 },
+        "type":         { "type": "string", "enum": ["search", "metadata"] },
+        "data":         { "type": "object", "description": "RemoteSearchResult or CachedSkillMetadata" },
+        "cachedAt":     { "type": "string", "format": "date-time" },
+        "expiresAt":    { "type": "string", "format": "date-time" },
+        "etag":         { "type": ["string", "null"] }
+      }
+    }
+  },
+
+  "oneOf": [
+    { "$ref": "#/definitions/RemoteSearchResult" },
+    { "$ref": "#/definitions/CachedSkillMetadata" },
+    { "$ref": "#/definitions/CacheEnvelope" }
+  ],
+
+  "examples": [
+    {
+      "_comment": "VALID RemoteSearchResult",
+      "query": "git commit",
+      "items": [
+        {
+          "name": "git-commit-helper",
+          "latestVersion": "1.2.0",
+          "description": "AI-powered commit message suggestions from staged git diffs",
+          "category": "developer-tools",
+          "author": "Jane Doe",
+          "downloadCount": 14200,
+          "rating": 4.7,
+          "ratingCount": 312,
+          "publishedAt": "2024-03-01T00:00:00Z",
+          "updatedAt": "2025-01-15T12:30:00Z",
+          "tags": ["git", "ai", "commit"],
+          "deprecated": false,
+          "packageChecksum": "a3f1c2e4b5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2",
+          "downloadUrl": "https://registry.skill-orchestrator.dev/packages/git-commit-helper/1.2.0.skill",
+          "homepage": "https://github.com/janedoe/git-commit-helper"
+        }
+      ],
+      "totalCount": 1,
+      "page": 1,
+      "pageSize": 20,
+      "generatedAt": "2025-04-25T10:00:00Z",
+      "registryUrl": "https://registry.skill-orchestrator.dev"
+    },
+    {
+      "_comment": "VALID CacheEnvelope wrapping a search result",
+      "cacheVersion": 1,
+      "type": "search",
+      "data": {
+        "query": "git commit",
+        "items": [],
+        "totalCount": 0,
+        "page": 1,
+        "pageSize": 20,
+        "generatedAt": "2025-04-25T10:00:00Z",
+        "registryUrl": "https://registry.skill-orchestrator.dev"
+      },
+      "cachedAt": "2025-04-25T10:00:00Z",
+      "expiresAt": "2025-04-26T10:00:00Z",
+      "etag": "\"abc123\""
+    }
+  ]
+}

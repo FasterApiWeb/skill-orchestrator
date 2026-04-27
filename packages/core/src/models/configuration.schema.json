@@ -1,0 +1,177 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://skill-orchestrator.dev/schemas/configuration.json",
+  "title": "ConfigurationSchemas",
+  "description": "JSON schemas for global config (~/.skill-orchestrator/config.json) and workspace config (.skill-orchestrator.json)",
+
+  "definitions": {
+    "LogLevel": {
+      "type": "string",
+      "enum": ["silent", "error", "warn", "info", "debug", "trace"]
+    },
+    "SemverRange": {
+      "type": "string",
+      "examples": ["*", ">=1.0.0", "^2.0.0", "patch", "minor"]
+    },
+    "ProxyConfig": {
+      "type": "object",
+      "required": ["url"],
+      "additionalProperties": false,
+      "properties": {
+        "url":       { "type": "string", "format": "uri" },
+        "noProxy":   { "type": "string", "description": "Comma-separated bypass list" },
+        "strictSsl": { "type": "boolean", "default": true }
+      }
+    },
+    "UpdatePolicy": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled":          { "type": "boolean", "default": true },
+        "intervalHours":    { "type": "integer", "minimum": 1, "maximum": 720, "default": 24 },
+        "autoInstall":      { "type": "boolean", "default": false },
+        "autoInstallRange": { "$ref": "#/definitions/SemverRange", "default": "patch" }
+      }
+    },
+    "TelemetryConfig": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled":  { "type": "boolean", "default": true },
+        "endpoint": { "type": "string", "format": "uri", "default": "https://telemetry.skill-orchestrator.dev/v1/events" }
+      }
+    },
+    "RegistryConfig": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "url":       { "type": "string", "format": "uri", "default": "https://registry.skill-orchestrator.dev" },
+        "mirrors":   { "type": "array", "items": { "type": "string", "format": "uri" }, "maxItems": 3 },
+        "authToken": { "type": "string", "description": "Bearer token. Supports ${ENV_VAR} syntax." },
+        "timeoutMs": { "type": "integer", "minimum": 1000, "maximum": 60000, "default": 10000 },
+        "strictSsl": { "type": "boolean", "default": true }
+      }
+    },
+    "StorageConfig": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "skillsDir": { "type": "string", "default": "~/.skill-orchestrator/skills" },
+        "dataDir":   { "type": "string", "default": "~/.skill-orchestrator" },
+        "cacheDir":  { "type": "string", "default": "~/.skill-orchestrator/cache" },
+        "logsDir":   { "type": "string", "default": "~/.skill-orchestrator/logs" }
+      }
+    }
+  },
+
+  "oneOf": [
+    {
+      "title": "GlobalConfig",
+      "description": "Schema for ~/.skill-orchestrator/config.json",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "configVersion":    { "type": "integer", "const": 1 },
+        "registry":         { "$ref": "#/definitions/RegistryConfig" },
+        "log": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "level":     { "$ref": "#/definitions/LogLevel", "default": "info" },
+            "json":      { "type": "boolean", "default": false },
+            "maxSizeMb": { "type": "integer", "minimum": 1, "maximum": 500, "default": 10 },
+            "maxFiles":  { "type": "integer", "minimum": 1, "maximum": 20, "default": 3 }
+          }
+        },
+        "update":           { "$ref": "#/definitions/UpdatePolicy" },
+        "telemetry":        { "$ref": "#/definitions/TelemetryConfig" },
+        "proxy":            { "$ref": "#/definitions/ProxyConfig" },
+        "storage":          { "$ref": "#/definitions/StorageConfig" },
+        "disabledSkills": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Globally disabled skill names."
+        },
+        "maxConcurrency": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 32,
+          "default": 4
+        }
+      },
+      "examples": [
+        {
+          "configVersion": 1,
+          "registry": { "url": "https://registry.skill-orchestrator.dev", "timeoutMs": 10000 },
+          "log": { "level": "info", "json": false, "maxSizeMb": 10, "maxFiles": 3 },
+          "update": { "enabled": true, "intervalHours": 24, "autoInstall": false, "autoInstallRange": "patch" },
+          "telemetry": { "enabled": true },
+          "maxConcurrency": 4
+        },
+        {
+          "_comment": "Corporate setup with proxy and private registry",
+          "configVersion": 1,
+          "registry": {
+            "url": "https://skill-registry.corp.internal",
+            "authToken": "${SKILL_REGISTRY_TOKEN}",
+            "strictSsl": true
+          },
+          "proxy": { "url": "http://proxy.corp.com:8080", "noProxy": "localhost,127.0.0.1,*.corp.internal" },
+          "telemetry": { "enabled": false },
+          "log": { "level": "warn", "json": true }
+        }
+      ]
+    },
+    {
+      "title": "WorkspaceConfig",
+      "description": "Schema for {cwd}/.skill-orchestrator.json",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "skills": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Skill names active in this workspace. Empty = all enabled skills."
+        },
+        "disabled": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Skill names disabled in this workspace."
+        },
+        "env": {
+          "type": "object",
+          "additionalProperties": { "type": "string" },
+          "description": "Environment variables injected into skill processes."
+        },
+        "triggers": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "command":   { "type": "string" },
+              "fileTypes": { "type": "array", "items": { "type": "string" } },
+              "keywords":  { "type": "array", "items": { "type": "string" } },
+              "schedule":  { "type": "string" },
+              "events":    { "type": "array", "items": { "type": "string" } }
+            }
+          },
+          "description": "Per-skill trigger overrides. Keys are skill names."
+        },
+        "logLevel": { "$ref": "#/definitions/LogLevel" }
+      },
+      "examples": [
+        {
+          "skills": ["git-commit-helper", "eslint-fixer"],
+          "disabled": ["daily-standup-bot"],
+          "env": { "AI_MODEL": "gpt-4o", "MAX_DIFF_LINES": "500" },
+          "logLevel": "debug"
+        },
+        {
+          "_comment": "Python data project — only activate data skills",
+          "skills": ["csv-transformer", "jupyter-helper"],
+          "env": { "PYTHON_ENV": "data-science" }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+node_modules
+dist
+coverage
+site
+docs/site
+package-lock.json
+*.min.js

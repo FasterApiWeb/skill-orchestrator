@@ -1,0 +1,54 @@
+site_name: skill-orchestrator
+site_description: Discover, install, chain, and monitor AI agent skills.
+site_url: https://your-org.github.io/skill-orchestrator/
+repo_url: https://github.com/your-org/skill-orchestrator
+repo_name: skill-orchestrator
+edit_uri: edit/main/docs/docs/
+
+theme:
+  name: material
+  palette:
+    - scheme: default
+      primary: indigo
+      accent: indigo
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+    - scheme: slate
+      primary: indigo
+      accent: indigo
+      toggle:
+        icon: material/brightness-4
+        name: Switch to light mode
+  features:
+    - navigation.expand
+    - navigation.sections
+    - content.code.copy
+
+plugins:
+  - search
+
+markdown_extensions:
+  - admonition
+  - pymdownx.highlight
+  - pymdownx.superfences
+
+nav:
+  - Home: index.md
+  - Purpose: purpose.md
+  - Installation: installation.md
+  - Tutorial:
+      - Getting started: tutorial/getting-started.md
+  - Developer:
+      - Data schemas: developer/data-schemas.md
+      - Architecture: developer/architecture.md
+  - Benchmarks: benchmarks.md
+  - Security: security.md
+  - Contributing: contributing.md
+
+docs_dir: docs
+site_dir: site
+strict: true
+
+extra_css:
+  - overrides/extra.css

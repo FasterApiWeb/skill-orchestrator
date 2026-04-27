@@ -1,0 +1,4 @@
+/* Optional theme tweaks for MkDocs Material */
+.md-header {
+  box-shadow: none;
+}

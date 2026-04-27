@@ -1,0 +1,335 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://skill-orchestrator.dev/schemas/skill-manifest.json",
+  "title": "SkillManifest",
+  "description": "Schema for skill.json — the manifest file inside a .skill package",
+  "type": "object",
+  "required": ["name", "version", "description", "author", "license", "category"],
+  "additionalProperties": false,
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "Unique package name. Lowercase alphanumeric and hyphens only.",
+      "pattern": "^(?!-)[a-z0-9-]{1,214}(?<!-)$",
+      "minLength": 1,
+      "maxLength": 214,
+      "examples": ["git-commit-helper", "csv-transformer", "daily-standup-bot"]
+    },
+    "version": {
+      "type": "string",
+      "description": "Strict semantic version string.",
+      "pattern": "^\\d+\\.\\d+\\.\\d+(?:-[\\w.]+)?(?:\\+[\\w.]+)?$",
+      "examples": ["1.0.0", "2.1.3-beta.1", "0.9.0+build.42"]
+    },
+    "description": {
+      "type": "string",
+      "description": "One-line description of what the skill does.",
+      "minLength": 10,
+      "maxLength": 280,
+      "examples": ["AI-powered commit message suggestions from staged git diffs"]
+    },
+    "author": {
+      "type": "object",
+      "description": "Author contact information.",
+      "required": ["name"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "format": "email"
+        },
+        "url": {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https://"
+        }
+      }
+    },
+    "license": {
+      "type": "string",
+      "description": "SPDX license identifier or UNLICENSED.",
+      "examples": ["MIT", "Apache-2.0", "GPL-3.0", "UNLICENSED"]
+    },
+    "category": {
+      "type": "string",
+      "description": "Skill category for registry browsing.",
+      "enum": [
+        "productivity",
+        "developer-tools",
+        "data",
+        "ai",
+        "media",
+        "security",
+        "communication",
+        "finance",
+        "health",
+        "utility",
+        "game",
+        "education"
+      ]
+    },
+    "engineVersion": {
+      "type": "string",
+      "description": "Minimum skill-orchestrator version required.",
+      "default": "*",
+      "examples": [">=1.0.0", "^2.0.0", "*"]
+    },
+    "compatibility": {
+      "type": "array",
+      "description": "Supported platforms and environments.",
+      "maxItems": 8,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "minProperties": 1,
+        "properties": {
+          "platform": {
+            "type": "string",
+            "enum": ["darwin", "linux", "win32", "android", "ios", "web"]
+          },
+          "minVersion": {
+            "type": "string",
+            "description": "Minimum OS version."
+          },
+          "shell": {
+            "type": "string",
+            "enum": ["bash", "zsh", "fish", "powershell", "cmd"]
+          },
+          "node": {
+            "type": "string",
+            "description": "Node.js semver range.",
+            "examples": [">=18.0.0", "^20.0.0"]
+          },
+          "python": {
+            "type": "string",
+            "description": "Python semver range.",
+            "examples": [">=3.10.0", "^3.12.0"]
+          }
+        }
+      }
+    },
+    "dependencies": {
+      "type": "array",
+      "description": "External skill or package dependencies.",
+      "maxItems": 50,
+      "items": {
+        "type": "object",
+        "required": ["name", "version"],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 214
+          },
+          "version": {
+            "type": "string",
+            "description": "Semver range.",
+            "examples": ["^2.1.0", "~1.5.3", ">=3.0.0 <4.0.0", "*"]
+          },
+          "registry": {
+            "type": "string",
+            "enum": ["skill-registry", "npm", "pypi", "cargo"],
+            "default": "skill-registry"
+          },
+          "optional": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      }
+    },
+    "triggers": {
+      "type": "array",
+      "description": "Conditions that auto-activate the skill.",
+      "maxItems": 10,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "minProperties": 1,
+        "properties": {
+          "command": {
+            "type": "string",
+            "description": "CLI command pattern.",
+            "examples": ["git commit", "npm run", "python *.py"]
+          },
+          "fileTypes": {
+            "type": "array",
+            "description": "Glob patterns for file activation.",
+            "items": { "type": "string" },
+            "maxItems": 20,
+            "examples": [["*.ts", "*.js"], ["*.csv", "*.parquet"]]
+          },
+          "keywords": {
+            "type": "array",
+            "description": "Registry search keywords.",
+            "items": {
+              "type": "string",
+              "maxLength": 50
+            },
+            "maxItems": 20
+          },
+          "schedule": {
+            "type": "string",
+            "description": "Cron expression (5 or 6 fields).",
+            "examples": ["0 9 * * 1-5", "*/30 * * * *", "0 0 1 * *"]
+          },
+          "events": {
+            "type": "array",
+            "description": "Orchestrator runtime events.",
+            "items": { "type": "string" },
+            "examples": [["file:created", "git:commit"]]
+          }
+        }
+      }
+    },
+    "permissions": {
+      "type": "array",
+      "description": "Permissions requested from the host environment.",
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "required": ["scope", "reason", "required"],
+        "additionalProperties": false,
+        "properties": {
+          "scope": {
+            "type": "string",
+            "description": "Permission scope. Format: resource:action",
+            "pattern": "^[a-z][a-z0-9-]*:[a-z][a-z0-9-*]*$",
+            "examples": ["fs:read", "network:outbound", "clipboard:write", "env:read"]
+          },
+          "reason": {
+            "type": "string",
+            "description": "Human-readable reason shown at install.",
+            "minLength": 10,
+            "maxLength": 200
+          },
+          "required": {
+            "type": "boolean",
+            "description": "Whether this permission is mandatory."
+          }
+        }
+      }
+    },
+    "homepage": {
+      "type": "string",
+      "format": "uri",
+      "description": "URL to the skill's documentation or homepage."
+    },
+    "repository": {
+      "type": "string",
+      "format": "uri",
+      "description": "URL to the skill's source repository."
+    },
+    "tags": {
+      "type": "array",
+      "description": "Additional search tags.",
+      "maxItems": 20,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z0-9-]{1,30}$"
+      }
+    },
+    "private": {
+      "type": "boolean",
+      "description": "If true, skill is not published to the public registry.",
+      "default": false
+    },
+    "main": {
+      "type": "string",
+      "description": "Relative path to the entry point.",
+      "default": "index.js",
+      "examples": ["index.js", "dist/main.js", "src/index.ts"]
+    },
+    "scripts": {
+      "type": "object",
+      "description": "Named shell commands.",
+      "additionalProperties": { "type": "string" },
+      "examples": [{ "test": "jest", "build": "tsc", "lint": "eslint src" }]
+    }
+  },
+
+  "examples": [
+    {
+      "_comment": "VALID — full manifest",
+      "name": "git-commit-helper",
+      "version": "1.0.0",
+      "description": "AI-powered commit message suggestions from staged git diffs",
+      "author": { "name": "Jane Doe", "email": "jane@example.com", "url": "https://jane.dev" },
+      "license": "MIT",
+      "category": "developer-tools",
+      "engineVersion": ">=1.0.0",
+      "compatibility": [
+        { "platform": "darwin", "shell": "zsh" },
+        { "platform": "linux", "shell": "bash" }
+      ],
+      "dependencies": [
+        { "name": "openai-bridge", "version": "^3.0.0" },
+        { "name": "diff-parser", "version": "~2.1.0", "optional": true }
+      ],
+      "triggers": [
+        { "command": "git commit", "keywords": ["git", "commit", "message"] }
+      ],
+      "permissions": [
+        { "scope": "fs:read", "reason": "Read staged file diffs from .git/index", "required": true },
+        { "scope": "network:outbound", "reason": "Call AI provider API", "required": true }
+      ],
+      "tags": ["git", "ai", "commit"],
+      "main": "dist/index.js",
+      "scripts": { "build": "tsc", "test": "jest" }
+    },
+    {
+      "_comment": "VALID — minimal manifest",
+      "name": "hello-world",
+      "version": "0.1.0",
+      "description": "A minimal skill that prints a greeting",
+      "author": { "name": "Alice" },
+      "license": "MIT",
+      "category": "utility"
+    },
+    {
+      "_comment": "INVALID — name has uppercase",
+      "name": "Git-Commit-Helper",
+      "version": "1.0.0",
+      "description": "This will fail validation",
+      "author": { "name": "Bob" },
+      "license": "MIT",
+      "category": "utility"
+    },
+    {
+      "_comment": "INVALID — version not semver",
+      "name": "bad-version",
+      "version": "v1.0",
+      "description": "This will also fail validation",
+      "author": { "name": "Bob" },
+      "license": "MIT",
+      "category": "utility"
+    },
+    {
+      "_comment": "INVALID — description too short",
+      "name": "too-short",
+      "version": "1.0.0",
+      "description": "Short",
+      "author": { "name": "Bob" },
+      "license": "MIT",
+      "category": "utility"
+    },
+    {
+      "_comment": "INVALID — permission scope bad format",
+      "name": "bad-perm",
+      "version": "1.0.0",
+      "description": "Skill with a malformed permission scope identifier",
+      "author": { "name": "Bob" },
+      "license": "MIT",
+      "category": "utility",
+      "permissions": [
+        { "scope": "FileSystem/Read", "reason": "Read some files from the disk", "required": true }
+      ]
+    }
+  ]
+}

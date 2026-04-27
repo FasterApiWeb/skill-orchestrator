@@ -1,0 +1,245 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+  security-events: write
+  actions: read
+  checks: write
+  pull-requests: write
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - run: npm ci
+
+      - run: npx eslint . --ext .ts,.tsx --max-warnings 0
+
+      - run: npx prettier . --check
+
+  test:
+    name: test (node ${{ matrix.node }} / ${{ matrix.os }})
+    needs: [lint]
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [18, 20, 22]
+        os: [ubuntu-latest, macos-latest, windows-latest]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm run build --workspace=@skill-orchestrator/core
+
+      - run: npx jest --coverage --ci
+
+      - name: Enforce coverage floor (per package; aligns with jest.config.ts)
+        shell: bash
+        run: |
+          node <<'NODE'
+          const fs = require('fs');
+          const paths = ['coverage/core/coverage-summary.json', 'coverage/cli/coverage-summary.json'];
+          const minPct = { lines: 87, statements: 84, functions: 77, branches: 60 };
+          const keys = Object.keys(minPct);
+          for (const p of paths) {
+            if (!fs.existsSync(p)) {
+              console.error('Missing', p);
+              process.exit(1);
+            }
+            const total = JSON.parse(fs.readFileSync(p, 'utf8')).total;
+            const bad = keys.filter((k) => (total[k]?.pct ?? 0) < minPct[k]);
+            if (bad.length) {
+              console.error(
+                p,
+                'below floor:',
+                bad.map((k) => `${k}: ${total[k].pct}% (need ≥${minPct[k]}%)`).join(', '),
+              );
+              process.exit(1);
+            }
+          }
+          console.log('Coverage gate passed (core + cli).');
+          NODE
+
+      - name: Upload coverage artifact (Sonar)
+        if: matrix.node == 20 && matrix.os == 'ubuntu-latest'
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-for-sonar
+          path: |
+            coverage/core
+            coverage/cli
+
+      - name: Upload coverage (core)
+        if: matrix.node == 20 && matrix.os == 'ubuntu-latest'
+        uses: codecov/codecov-action@v4
+        with:
+          files: ./coverage/core/lcov.info
+          flags: core
+          fail_ci_if_error: true
+          token: ${{ secrets.CODECOV_TOKEN }}
+
+      - name: Upload coverage (cli)
+        if: matrix.node == 20 && matrix.os == 'ubuntu-latest'
+        uses: codecov/codecov-action@v4
+        with:
+          files: ./coverage/cli/lcov.info
+          flags: cli
+          fail_ci_if_error: true
+          token: ${{ secrets.CODECOV_TOKEN }}
+
+  security:
+    name: security
+    needs: [lint, test]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - run: npm ci
+
+      - name: npm audit (high and critical)
+        run: npm audit --audit-level=high
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: coverage-for-sonar
+          path: coverage
+
+      - name: SonarCloud scan
+        uses: SonarSource/sonarqube-scan-action@v2.3.0
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_HOST_URL: https://sonarcloud.io
+
+      - name: Fail on unresolved Sonar vulnerabilities (MAJOR+)
+        shell: bash
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_PROJECT_KEY: ${{ secrets.SONAR_PROJECT_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${SONAR_TOKEN:-}" ] || [ -z "${SONAR_PROJECT_KEY:-}" ]; then
+            echo "SONAR_TOKEN or SONAR_PROJECT_KEY not set; skipping Sonar vulnerability gate."
+            exit 0
+          fi
+          resp="$(curl -sS -u "${SONAR_TOKEN}:" \
+            "https://sonarcloud.io/api/issues/search?componentKeys=${SONAR_PROJECT_KEY}&types=VULNERABILITY&severities=BLOCKER,CRITICAL,MAJOR&resolved=false&ps=100")"
+          total="$(echo "$resp" | python3 -c "import json,sys; print(json.load(sys.stdin)['total'])")"
+          if [ "${total}" != "0" ]; then
+            echo "Found ${total} unresolved BLOCKER/CRITICAL/MAJOR Sonar vulnerabilities."
+            exit 1
+          fi
+          echo "No unresolved high-severity Sonar vulnerabilities."
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@v3
+        with:
+          languages: javascript-typescript
+
+      - name: Autobuild
+        uses: github/codeql-action/autobuild@v3
+
+      - name: CodeQL analysis
+        uses: github/codeql-action/analyze@v3
+
+  build:
+    name: build
+    needs: [lint, test, security]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm run build --workspace=@skill-orchestrator/core
+      - run: npm run build --workspace=skill-orchestrator
+
+      - name: Prepare skills/ bundle source
+        shell: bash
+        run: |
+          rm -rf skills
+          mkdir -p skills
+          if [ -d packages/skill ]; then
+            cp -R packages/skill/. skills/
+          else
+            echo "No packages/skill; skills/ left minimal for CI." > skills/README.txt
+          fi
+
+      - name: Package .skill archive (zip skills/)
+        run: zip -r skill-package.zip skills
+
+      - name: Package VSIX (if VS Code extension)
+        shell: bash
+        run: |
+          if node -e "const p=require('./package.json'); process.exit(p.engines&&p.engines.vscode?0:1)"; then
+            npx --yes @vscode/vsce package -o extension.vsix
+          else
+            echo "No root VS Code extension (engines.vscode); skipping VSIX."
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: build-artifacts
+          path: |
+            packages/cli/dist/**
+            skill-package.zip
+            extension.vsix
+          if-no-files-found: warn
+
+  docs:
+    name: docs
+    needs: [lint]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - run: pip install mkdocs mkdocs-material pymdown-extensions
+
+      - name: MkDocs build (strict)
+        working-directory: docs
+        run: mkdocs build --strict
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: docs-site
+          path: docs/site
